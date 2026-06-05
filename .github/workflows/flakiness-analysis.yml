@@ -1,0 +1,62 @@
+name: Flakiness Analysis
+
+on:
+  schedule:
+    - cron: "0 */6 * * *"   # every 6 hours
+  workflow_dispatch: {}
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+
+permissions:
+  contents: write
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: afd
+          POSTGRES_PASSWORD: afd
+          POSTGRES_DB: afd
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U afd"
+          --health-interval 5s --health-timeout 5s --health-retries 5
+    env:
+      AFD_DATABASE_URL: postgresql+psycopg2://afd:afd@localhost:5432/afd
+      AFD_SLACK_ENABLED: ${{ secrets.SLACK_WEBHOOK_URL != '' }}
+      AFD_SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+
+      - name: Initialise database
+        run: python -m scripts.init_db
+
+      # In a real pipeline you would download JUnit/Playwright artifacts here
+      # and run scripts.ingest_reports. For the demo we seed synthetic data.
+      - name: Seed demo data (demo only)
+        run: python -m scripts.generate_sample_data --tests 300 --runs-per-test 50
+
+      - name: Run flakiness analysis
+        run: python -m scripts.run_analysis --report data/analysis_report.json
+
+      - name: Commit updated quarantine list
+        run: |
+          git config user.name "flakiness-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add data/quarantine.yaml
+          git diff --staged --quiet || git commit -m "chore: update quarantine list [skip ci]"
+          git push || echo "Nothing to push"
+
+      - name: Publish analysis report artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: flakiness-report
+          path: data/analysis_report.json

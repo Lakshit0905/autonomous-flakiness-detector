@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="checkout" tests="3" failures="1" time="3.7">
+    <testcase classname="checkout" name="test_add_to_cart" time="1.1"/>
+    <testcase classname="checkout" name="test_checkout" time="2.0">
+      <failure message="Timeout waiting for payment confirmation">stacktrace...</failure>
+    </testcase>
+    <testcase classname="checkout" name="test_empty_cart" time="0.6"/>
+  </testsuite>
+</testsuites>

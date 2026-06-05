@@ -1,0 +1,48 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: afd
+      POSTGRES_PASSWORD: afd
+      POSTGRES_DB: afd
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U afd"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.api
+    environment:
+      AFD_DATABASE_URL: postgresql+psycopg2://afd:afd@db:5432/afd
+      AFD_SCHEDULER_ENABLED: "true"
+      AFD_SLACK_ENABLED: ${AFD_SLACK_ENABLED:-false}
+      AFD_SLACK_WEBHOOK_URL: ${AFD_SLACK_WEBHOOK_URL:-}
+    entrypoint: ["/app/docker/entrypoint.sh"]
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  dashboard:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.dashboard
+    environment:
+      AFD_DATABASE_URL: postgresql+psycopg2://afd:afd@db:5432/afd
+    ports:
+      - "8501:8501"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:

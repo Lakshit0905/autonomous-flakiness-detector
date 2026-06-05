@@ -1,0 +1,12 @@
+{
+  "suites": [
+    {
+      "title": "auth",
+      "specs": [
+        {"title": "user can log in", "tests": [{"results": [{"status": "passed", "duration": 850}]}]},
+        {"title": "user can reset password", "tests": [{"results": [{"status": "failed", "duration": 5200}]}]}
+      ],
+      "suites": []
+    }
+  ]
+}
